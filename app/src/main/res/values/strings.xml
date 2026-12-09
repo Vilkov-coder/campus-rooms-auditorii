@@ -1,0 +1,71 @@
+<resources>
+    <string name="app_name">Аудитории</string>
+    <string name="app_subtitle">Бронирование университетских аудиторий</string>
+
+    <!-- Login & Server -->
+    <string name="login_title">Вход в систему</string>
+    <string name="login_hint_credentials">Учебный аккаунт диспетчера</string>
+    <string name="field_login">Логин</string>
+    <string name="field_password">Пароль</string>
+    <string name="action_sign_in">Войти</string>
+    <string name="action_signing_in">Выполняется вход…</string>
+    <string name="action_logout">Выйти</string>
+    <string name="server_settings_title">Адрес сервера API</string>
+    <string name="server_url_label">Базовый URL (HTTPS или 10.0.2.2)</string>
+    <string name="server_url_hint">По умолчанию для эмулятора: http://10.0.2.2:8000. Для защиты укажите HTTPS-адрес.</string>
+    <string name="action_save_server">Применить адрес</string>
+    <string name="checking_session">Проверка активной сессии…</string>
+
+    <!-- Catalog -->
+    <string name="catalog_title">Аудитории</string>
+    <string name="search_placeholder">Поиск по названию или оснащению…</string>
+    <string name="filter_all_buildings">Все корпуса</string>
+    <string name="action_load_more">Загрузить ещё</string>
+    <string name="action_retry">Повторить запрос</string>
+    <string name="action_add_room">Новая аудитория</string>
+    <string name="catalog_empty_title">Аудитории не найдены</string>
+    <string name="catalog_empty_subtitle">Измените фильтр поиска или добавьте новую аудиторию кнопкой ниже.</string>
+    <string name="catalog_seats_format">%1$d мест</string>
+    <string name="catalog_bookings_count_format">Броней: %1$d</string>
+
+    <!-- Detail & Bookings -->
+    <string name="detail_title">Карточка аудитории</string>
+    <string name="detail_bookings_header">Забронированные слоты</string>
+    <string name="detail_no_bookings">Свободна — активных бронирований пока нет.</string>
+    <string name="detail_offline_banner_format">Офлайн-снимок от %1$s. Изменение и бронирование временно недоступны.</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_book_slot">Забронировать слот</string>
+    <string name="action_submit_booking">Подтвердить бронь</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_back">Назад</string>
+    <string name="delete_dialog_title">Удалить аудиторию?</string>
+    <string name="delete_dialog_message">Аудитория и все связанные с ней бронирования будут удалены без возможности восстановления.</string>
+    <string name="delete_dialog_confirm">Удалить</string>
+
+    <!-- Room Form -->
+    <string name="form_create_title">Новая аудитория</string>
+    <string name="form_edit_title">Редактировать аудиторию</string>
+    <string name="field_room_name">Название аудитории</string>
+    <string name="field_building">Корпус</string>
+    <string name="field_capacity">Вместимость (мест)</string>
+    <string name="field_equipment">Оборудование</string>
+    <string name="action_save_room">Сохранить</string>
+    <string name="action_saving">Сохранение…</string>
+
+    <!-- Booking Form -->
+    <string name="booking_form_title">Новое бронирование</string>
+    <string name="field_booking_title">Название занятия / цель</string>
+    <string name="field_booked_by">Преподаватель / ответственный</string>
+    <string name="field_booking_date">Дата (ГГГГ-ММ-ДД)</string>
+    <string name="field_start_time">Начало (ЧЧ:ММ)</string>
+    <string name="field_end_time">Окончание (ЧЧ:ММ)</string>
+    <string name="field_attendees">Количество участников</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_campus_hero">Иллюстрация университетского кампуса и лекционного зала</string>
+    <string name="cd_clear_search">Очистить поиск</string>
+    <string name="cd_server_settings">Настройки адреса сервера</string>
+    <string name="cd_logout">Выйти из аккаунта</string>
+</resources>
