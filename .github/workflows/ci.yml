@@ -35,7 +35,7 @@ jobs:
           python -m backend.seed
 
       - name: Run API and migration pytest suite
-        run: pytest backend/tests/test_api.py -v
+        run: python -m pytest backend/tests/test_api.py -v
 
   android-build-and-tests:
     name: Android Unit, Compose UI Tests & Debug APK
@@ -45,13 +45,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMGR=$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager | head -n 1)
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null || true
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
