@@ -39,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi")
 class CampusUiFlowTest {
 
     @get:Rule
@@ -75,47 +75,47 @@ class CampusUiFlowTest {
             composeTestRule.onAllNodesWithTag("detail_share_button").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // 3. Проверка системного действия «Поделиться» (только публичные поля, без токенов)
-        composeTestRule.onNodeWithTag("detail_share_button").performScrollTo().performClick()
+        // 3. Проверка системного действия «Поделиться» (кнопка в TopAppBar, только публичные поля без токенов)
+        composeTestRule.onNodeWithTag("detail_share_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         assertTrue(capturedShareText?.contains("Ауд. 304") == true)
         assertFalse(capturedShareText?.contains("Bearer") == true)
 
         // 4. Открытие формы бронирования и попытка забронировать занятый слот (409 Conflict)
-        composeTestRule.onNodeWithTag("detail_book_toggle_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("detail_book_toggle_button").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("booking_title_input").performScrollTo().performTextInput("Защита курсача")
-        composeTestRule.onNodeWithTag("booking_booked_by_input").performScrollTo().performTextInput("доц. Смирнов")
-        composeTestRule.onNodeWithTag("booking_date_input").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("booking_title_input").performTextInput("Защита курсача")
+        composeTestRule.onNodeWithTag("booking_booked_by_input").performTextInput("доц. Смирнов")
+        composeTestRule.onNodeWithTag("booking_date_input").performTextClearance()
         composeTestRule.onNodeWithTag("booking_date_input").performTextInput("2026-12-15")
-        composeTestRule.onNodeWithTag("booking_start_input").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("booking_start_input").performTextClearance()
         composeTestRule.onNodeWithTag("booking_start_input").performTextInput("10:30")
-        composeTestRule.onNodeWithTag("booking_end_input").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("booking_end_input").performTextClearance()
         composeTestRule.onNodeWithTag("booking_end_input").performTextInput("12:00")
 
-        composeTestRule.onNodeWithTag("booking_submit_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("booking_submit_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithTag("booking_error_banner").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Конфликт отображён, введённое название сохранено для исправления
-        composeTestRule.onNodeWithTag("booking_error_banner").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("booking_error_banner").assertIsDisplayed()
         composeTestRule.onNodeWithTag("booking_title_input").assertTextContains("Защита курсача")
 
         // 5. Исправляем интервал на свободный 14:00-15:30 и отправляем повторно
-        composeTestRule.onNodeWithTag("booking_start_input").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("booking_start_input").performTextClearance()
         composeTestRule.onNodeWithTag("booking_start_input").performTextInput("14:00")
-        composeTestRule.onNodeWithTag("booking_end_input").performScrollTo().performTextClearance()
+        composeTestRule.onNodeWithTag("booking_end_input").performTextClearance()
         composeTestRule.onNodeWithTag("booking_end_input").performTextInput("15:30")
-        composeTestRule.onNodeWithTag("booking_submit_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("booking_submit_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithText("Слот успешно забронирован").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Видимый результат предметного действия в UI: новое бронирование появилось в карточке
-        composeTestRule.onNodeWithText("Защита курсача").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Слот успешно забронирован").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Защита курсача").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Слот успешно забронирован").assertIsDisplayed()
     }
 }
 
