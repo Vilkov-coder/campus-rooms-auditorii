@@ -3,6 +3,8 @@ package com.example
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class CampusUiFlowTest {
 
     @get:Rule
@@ -60,17 +62,21 @@ class CampusUiFlowTest {
         composeTestRule.waitForIdle()
 
         // 1. Вход в учебный аккаунт
-        composeTestRule.onNodeWithTag("login_input").performTextInput("dispatcher_a")
-        composeTestRule.onNodeWithTag("password_input").performTextInput("Campus2026A!")
-        composeTestRule.onNodeWithTag("login_submit_button").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("login_input").performScrollTo().performTextInput("dispatcher_a")
+        composeTestRule.onNodeWithTag("password_input").performScrollTo().performTextInput("Campus2026A!")
+        composeTestRule.onNodeWithTag("login_submit_button").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("room_card_1").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // 2. Открытие карточки аудитории из каталога
         composeTestRule.onNodeWithTag("room_card_1").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("detail_share_button").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // 3. Проверка системного действия «Поделиться» (только публичные поля, без токенов)
-        composeTestRule.onNodeWithTag("detail_share_button").performClick()
+        composeTestRule.onNodeWithTag("detail_share_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertTrue(capturedShareText?.contains("Ауд. 304") == true)
         assertFalse(capturedShareText?.contains("Bearer") == true)
@@ -89,7 +95,9 @@ class CampusUiFlowTest {
         composeTestRule.onNodeWithTag("booking_end_input").performTextInput("12:00")
 
         composeTestRule.onNodeWithTag("booking_submit_button").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithTag("booking_error_banner").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Конфликт отображён, введённое название сохранено для исправления
         composeTestRule.onNodeWithTag("booking_error_banner").performScrollTo().assertIsDisplayed()
@@ -101,11 +109,13 @@ class CampusUiFlowTest {
         composeTestRule.onNodeWithTag("booking_end_input").performScrollTo().performTextClearance()
         composeTestRule.onNodeWithTag("booking_end_input").performTextInput("15:30")
         composeTestRule.onNodeWithTag("booking_submit_button").performScrollTo().performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Слот успешно забронирован").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Видимый результат предметного действия в UI: новое бронирование появилось в карточке
-        composeTestRule.onNodeWithText("Защита курсача").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Слот успешно забронирован").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Защита курсача").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Слот успешно забронирован").performScrollTo().assertIsDisplayed()
     }
 }
 
