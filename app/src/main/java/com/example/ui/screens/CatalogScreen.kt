@@ -76,6 +76,7 @@ fun CatalogScreen(
     state: CatalogUiState,
     onSearchChanged: (String) -> Unit,
     onBuildingSelected: (String?) -> Unit,
+    onMinCapacitySelected: (Int?) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onRoomClick: (Int) -> Unit,
@@ -179,9 +180,37 @@ fun CatalogScreen(
                         .testTag("catalog_search_input")
                 )
 
+                // Compact Summary Metrics Bar
+                if (state.total > 0 || state.items.isNotEmpty()) {
+                    val totalSeatsLoaded = state.items.sumOf { it.capacity }
+                    val totalBookingsLoaded = state.items.sumOf { it.bookingsCount }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CatalogStatPill(
+                            label = "Аудиторий",
+                            value = state.total.toString(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        CatalogStatPill(
+                            label = "Мест",
+                            value = totalSeatsLoaded.toString(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        CatalogStatPill(
+                            label = "Броней",
+                            value = totalBookingsLoaded.toString(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 // Building Filter Chips
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item(key = "all_buildings") {
@@ -189,7 +218,7 @@ fun CatalogScreen(
                             selected = state.selectedBuilding == null,
                             onClick = { onBuildingSelected(null) },
                             label = { Text(stringResource(R.string.filter_all_buildings)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         )
                     }
                     items(state.availableBuildings, key = { it }) { building ->
@@ -197,7 +226,28 @@ fun CatalogScreen(
                             selected = state.selectedBuilding == building,
                             onClick = { onBuildingSelected(building) },
                             label = { Text(building) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        )
+                    }
+                }
+
+                // Minimum Capacity Filter Chips (applied server-side before pagination)
+                val capacityOptions = listOf<Pair<Int?, String>>(
+                    null to "Любые места",
+                    20 to "20+ мест",
+                    40 to "40+ мест",
+                    80 to "80+ мест"
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(capacityOptions, key = { it.second }) { (cap, label) ->
+                        FilterChip(
+                            selected = state.selectedMinCapacity == cap,
+                            onClick = { onMinCapacitySelected(cap) },
+                            label = { Text(label) },
+                            modifier = Modifier.heightIn(min = 40.dp)
                         )
                     }
                 }
@@ -559,6 +609,39 @@ private fun InfoPill(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogStatPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

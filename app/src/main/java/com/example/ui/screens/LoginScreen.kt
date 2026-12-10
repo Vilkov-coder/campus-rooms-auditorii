@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.LoginUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     state: LoginUiState,
@@ -316,6 +320,19 @@ fun LoginScreen(
 
                         AnimatedVisibility(visible = showServerPanel) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AssistChip(
+                                        onClick = { onServerUrlChanged("http://127.0.0.1:8000") },
+                                        label = { Text("USB (127.0.0.1)") }
+                                    )
+                                    AssistChip(
+                                        onClick = { onServerUrlChanged("http://10.0.2.2:8000") },
+                                        label = { Text("Эмулятор (10.0.2.2)") }
+                                    )
+                                }
                                 OutlinedTextField(
                                     value = state.serverUrlInput,
                                     onValueChange = onServerUrlChanged,

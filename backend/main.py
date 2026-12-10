@@ -232,6 +232,7 @@ def auth_logout(session: tuple[UserOut, str] = Depends(get_current_session)) -> 
 def list_rooms(
     search: Optional[str] = Query(default=None, max_length=100),
     building: Optional[str] = Query(default=None, max_length=80),
+    min_capacity: Optional[int] = Query(default=None, ge=1, le=500),
     limit: int = Query(default=10, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
     session: tuple[UserOut, str] = Depends(get_current_session),
@@ -248,6 +249,10 @@ def list_rooms(
     if building and building.strip():
         where_clauses.append("r.building = ?")
         params.append(building.strip())
+
+    if min_capacity is not None:
+        where_clauses.append("r.capacity >= ?")
+        params.append(min_capacity)
 
     where_sql = " AND ".join(where_clauses)
 
@@ -531,6 +536,56 @@ def create_booking(
         room_detail = _load_room_detail(conn, room_id, user.id)
         created_booking = next(b for b in room_detail.bookings if b.id == booking_id)
         return BookingCreateResponse(booking=created_booking, room=room_detail)
+    except HTTPException:
+        raise
+    except Exception:
+        conn.execute("ROLLBACK;")
+        raise
+    finally:
+        conn.close()
+
+
+@app.delete(
+    "/rooms/{room_id}/bookings/{booking_id}",
+    response_model=RoomDetailOut,
+    status_code=status.HTTP_200_OK,
+    tags=["bookings"],
+)
+def delete_booking(
+    room_id: int,
+    booking_id: int,
+    session: tuple[UserOut, str] = Depends(get_current_session),
+) -> RoomDetailOut:
+    user, _ = session
+    now_iso = utc_now_iso()
+    conn = open_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE;")
+        room_row = conn.execute(
+            "SELECT id FROM rooms WHERE id = ? AND owner_id = ?",
+            (room_id, user.id),
+        ).fetchone()
+        if room_row is None:
+            conn.execute("ROLLBACK;")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Аудитория не найдена или недоступна в текущем аккаунте",
+            )
+
+        cur = conn.execute(
+            "DELETE FROM bookings WHERE id = ? AND room_id = ?",
+            (booking_id, room_id),
+        )
+        if cur.rowcount == 0:
+            conn.execute("ROLLBACK;")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Бронирование не найдено",
+            )
+
+        conn.execute("UPDATE rooms SET updated_at = ? WHERE id = ?", (now_iso, room_id))
+        conn.execute("COMMIT;")
+        return _load_room_detail(conn, room_id, user.id)
     except HTTPException:
         raise
     except Exception:

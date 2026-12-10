@@ -253,6 +253,7 @@ private class FakeCampusApiService : CampusApiService {
     override suspend fun listRooms(
         search: String?,
         building: String?,
+        minCapacity: Int?,
         limit: Int,
         offset: Int
     ): Response<RoomListResponseDto> {
@@ -321,6 +322,8 @@ private class FakeCampusApiService : CampusApiService {
             )
         )
     }
+
+    override suspend fun deleteBooking(roomId: Int, bookingId: Int): Response<RoomDetailDto> = getRoom(roomId)
 
     private fun <T> unauthorized(): Response<T> =
         Response.error(401, """{"detail":"Сессия недействительна"}""".toResponseBody("application/json".toMediaType()))

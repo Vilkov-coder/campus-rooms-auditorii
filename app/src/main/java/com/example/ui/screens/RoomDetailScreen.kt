@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,6 +50,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,12 +87,16 @@ fun RoomDetailScreen(
     onRequestDelete: () -> Unit,
     onDismissDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onRequestCancelBooking: (Booking) -> Unit,
+    onDismissCancelBooking: () -> Unit,
+    onConfirmCancelBooking: () -> Unit,
     onToggleBookingForm: (Boolean) -> Unit,
     onBookingTitleChanged: (String) -> Unit,
     onBookingBookedByChanged: (String) -> Unit,
     onBookingDateChanged: (String) -> Unit,
     onBookingStartTimeChanged: (String) -> Unit,
     onBookingEndTimeChanged: (String) -> Unit,
+    onSelectTimeSlot: (String, String) -> Unit,
     onBookingAttendeesChanged: (String) -> Unit,
     onSubmitBooking: () -> Unit
 ) {
@@ -380,11 +388,13 @@ fun RoomDetailScreen(
                                     BookingFormCard(
                                         state = state,
                                         roomCapacity = room.capacity,
+                                        existingBookings = room.bookings,
                                         onTitleChanged = onBookingTitleChanged,
                                         onBookedByChanged = onBookingBookedByChanged,
                                         onDateChanged = onBookingDateChanged,
                                         onStartTimeChanged = onBookingStartTimeChanged,
                                         onEndTimeChanged = onBookingEndTimeChanged,
+                                        onSelectTimeSlot = onSelectTimeSlot,
                                         onAttendeesChanged = onBookingAttendeesChanged,
                                         onSubmit = onSubmitBooking
                                     )
@@ -429,7 +439,12 @@ fun RoomDetailScreen(
                             }
                         } else {
                             items(room.bookings, key = { it.id }) { booking ->
-                                BookingSlotCard(booking = booking)
+                                BookingSlotCard(
+                                    booking = booking,
+                                    canCancel = writeEnabled && state.cancellingBookingId == null,
+                                    isCancelling = state.cancellingBookingId == booking.id,
+                                    onCancelClick = { onRequestCancelBooking(booking) }
+                                )
                             }
                         }
 
@@ -459,6 +474,41 @@ fun RoomDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = onDismissDelete) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    val bookingToCancel = state.bookingToCancel
+    if (bookingToCancel != null) {
+        AlertDialog(
+            onDismissRequest = onDismissCancelBooking,
+            title = { Text("Отменить бронирование?") },
+            text = {
+                Text(
+                    "Слот «${bookingToCancel.title}» (${
+                        CampusViewModel.formatSlotDisplay(
+                            bookingToCancel.startTime,
+                            bookingToCancel.endTime
+                        )
+                    }) будет освобождён."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onConfirmCancelBooking,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("cancel_booking_confirm_button")
+                ) {
+                    Text("Отменить слот")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissCancelBooking) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -499,15 +549,41 @@ private fun DetailMetaRow(
     }
 }
 
+private data class AcademicTimeSlot(
+    val pairNumber: Int,
+    val start: String,
+    val end: String
+)
+
+private val ACADEMIC_TIME_SLOTS = listOf(
+    AcademicTimeSlot(1, "08:30", "10:00"),
+    AcademicTimeSlot(2, "10:10", "11:40"),
+    AcademicTimeSlot(3, "11:50", "13:20"),
+    AcademicTimeSlot(4, "13:50", "15:20"),
+    AcademicTimeSlot(5, "15:30", "17:00"),
+    AcademicTimeSlot(6, "17:10", "18:40")
+)
+
+private val QUICK_DATES = listOf(
+    "2026-12-15" to "15 дек",
+    "2026-12-16" to "16 дек",
+    "2026-12-17" to "17 дек",
+    "2026-12-18" to "18 дек",
+    "2026-12-20" to "20 дек"
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BookingFormCard(
     state: RoomDetailUiState,
     roomCapacity: Int,
+    existingBookings: List<Booking>,
     onTitleChanged: (String) -> Unit,
     onBookedByChanged: (String) -> Unit,
     onDateChanged: (String) -> Unit,
     onStartTimeChanged: (String) -> Unit,
     onEndTimeChanged: (String) -> Unit,
+    onSelectTimeSlot: (String, String) -> Unit,
     onAttendeesChanged: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -570,6 +646,22 @@ private fun BookingFormCard(
                     .testTag("booking_booked_by_input")
             )
 
+            Text(
+                text = "Быстрый выбор даты",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(QUICK_DATES, key = { it.first }) { (isoDate, shortLabel) ->
+                    FilterChip(
+                        selected = state.bookingDate.trim() == isoDate,
+                        onClick = { onDateChanged(isoDate) },
+                        label = { Text(shortLabel) },
+                        enabled = !state.isSubmittingBooking
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = state.bookingDate,
                 onValueChange = onDateChanged,
@@ -582,6 +674,48 @@ private fun BookingFormCard(
                     .fillMaxWidth()
                     .testTag("booking_date_input")
             )
+
+            // Academic Time-Slots Picker (Pairs 1-6 with real-time Free/Busy status)
+            val datePrefix = state.bookingDate.trim()
+            Text(
+                text = "Учебные тайм-слоты (пары на $datePrefix)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ACADEMIC_TIME_SLOTS.forEach { slot ->
+                    val slotStartIso = "${datePrefix}T${slot.start}"
+                    val slotEndIso = "${datePrefix}T${slot.end}"
+                    val isBusy = existingBookings.any { b ->
+                        b.startTime < slotEndIso && b.endTime > slotStartIso
+                    }
+                    val isSelected = state.bookingStartTime.trim() == slot.start &&
+                        state.bookingEndTime.trim() == slot.end
+                    val statusTag = if (isBusy) "занято" else "свободно"
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectTimeSlot(slot.start, slot.end) },
+                        enabled = !state.isSubmittingBooking,
+                        colors = if (isBusy) {
+                            FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                                selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        } else {
+                            FilterChipDefaults.filterChipColors()
+                        },
+                        label = {
+                            Text("${slot.pairNumber} пара • ${slot.start}–${slot.end} ($statusTag)")
+                        },
+                        modifier = Modifier.testTag("timeslot_pair_${slot.pairNumber}")
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -629,6 +763,24 @@ private fun BookingFormCard(
                     .testTag("booking_attendees_input")
             )
 
+            // Quick attendees count presets
+            val halfCap = (roomCapacity / 2).coerceAtLeast(1)
+            val attendeePresets = listOf(10, 20, halfCap, roomCapacity)
+                .filter { it in 1..roomCapacity }
+                .distinct()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                attendeePresets.forEach { count ->
+                    AssistChip(
+                        onClick = { onAttendeesChanged(count.toString()) },
+                        enabled = !state.isSubmittingBooking,
+                        label = { Text(if (count == roomCapacity) "Макс ($count)" else "$count чел.") }
+                    )
+                }
+            }
+
             Button(
                 onClick = onSubmit,
                 enabled = !state.isSubmittingBooking,
@@ -655,7 +807,12 @@ private fun BookingFormCard(
 }
 
 @Composable
-private fun BookingSlotCard(booking: Booking) {
+private fun BookingSlotCard(
+    booking: Booking,
+    canCancel: Boolean,
+    isCancelling: Boolean,
+    onCancelClick: () -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(16.dp),
@@ -670,26 +827,55 @@ private fun BookingSlotCard(booking: Booking) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = CampusViewModel.formatSlotDisplay(booking.startTime, booking.endTime),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = CampusViewModel.formatSlotDisplay(booking.startTime, booking.endTime),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onCancelClick,
+                    enabled = canCancel,
+                    modifier = Modifier.testTag("booking_cancel_${booking.id}")
+                ) {
+                    if (isCancelling) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Отменить бронирование",
+                            tint = if (canCancel) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                            }
+                        )
+                    }
                 }
             }
 

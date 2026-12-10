@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.data.model.ApiFailure
 import com.example.data.model.AppResult
+import com.example.data.model.Booking
 import com.example.data.model.BookingFormPayload
 import com.example.data.model.RoomDetail
 import com.example.data.model.RoomDetailResult
@@ -43,12 +44,15 @@ data class LoginUiState(
 data class CatalogUiState(
     val searchQuery: String = "",
     val selectedBuilding: String? = null,
+    val selectedMinCapacity: Int? = null,
     val availableBuildings: List<String> = listOf(
         "Главный корпус",
         "Лабораторный корпус",
         "Корпус Б",
+        "IT-кластер",
         "Гуманитарный корпус",
-        "Библиотечный корпус"
+        "Библиотечный корпус",
+        "Корпус искусств"
     ),
     val items: List<RoomSummary> = emptyList(),
     val total: Int = 0,
@@ -67,13 +71,15 @@ data class RoomDetailUiState(
     val errorMessage: String? = null,
     val isDeleting: Boolean = false,
     val showDeleteDialog: Boolean = false,
+    val bookingToCancel: Booking? = null,
+    val cancellingBookingId: Int? = null,
     // Состояние формы бронирования (сохраняется при ошибке 409/422 для исправления)
     val showBookingForm: Boolean = false,
     val bookingTitle: String = "",
     val bookingBookedBy: String = "",
     val bookingDate: String = "2026-12-17",
-    val bookingStartTime: String = "10:00",
-    val bookingEndTime: String = "11:30",
+    val bookingStartTime: String = "10:10",
+    val bookingEndTime: String = "11:40",
     val bookingAttendees: String = "20",
     val isSubmittingBooking: Boolean = false,
     val bookingErrorBanner: String? = null,
@@ -109,7 +115,8 @@ class CampusViewModel(
     private val _catalogState = MutableStateFlow(
         CatalogUiState(
             searchQuery = savedStateHandle[KEY_SEARCH] ?: "",
-            selectedBuilding = savedStateHandle[KEY_BUILDING]
+            selectedBuilding = savedStateHandle[KEY_BUILDING],
+            selectedMinCapacity = (savedStateHandle[KEY_MIN_CAPACITY] as? Int)?.takeIf { it > 0 }
         )
     )
     val catalogState: StateFlow<CatalogUiState> = _catalogState.asStateFlow()
@@ -247,6 +254,13 @@ class CampusViewModel(
         refreshCatalog()
     }
 
+    fun onMinCapacitySelected(minCapacity: Int?) {
+        val next = if (_catalogState.value.selectedMinCapacity == minCapacity) null else minCapacity
+        savedStateHandle[KEY_MIN_CAPACITY] = next ?: 0
+        _catalogState.update { it.copy(selectedMinCapacity = next) }
+        refreshCatalog()
+    }
+
     fun refreshCatalog() {
         catalogJob?.cancel()
         catalogJob = viewModelScope.launch {
@@ -262,6 +276,7 @@ class CampusViewModel(
                 val result = repository.loadRooms(
                     search = state.searchQuery,
                     building = state.selectedBuilding,
+                    minCapacity = state.selectedMinCapacity,
                     limit = PAGE_SIZE,
                     offset = 0
                 )
@@ -303,6 +318,7 @@ class CampusViewModel(
                 val result = repository.loadRooms(
                     search = state.searchQuery,
                     building = state.selectedBuilding,
+                    minCapacity = state.selectedMinCapacity,
                     limit = PAGE_SIZE,
                     offset = state.items.size
                 )
@@ -473,6 +489,65 @@ class CampusViewModel(
                 bookingFieldErrors = it.bookingFieldErrors - "end_time",
                 bookingErrorBanner = null
             )
+        }
+    }
+
+    fun onSelectTimeSlot(startTime: String, endTime: String) {
+        _detailState.update {
+            it.copy(
+                bookingStartTime = startTime,
+                bookingEndTime = endTime,
+                bookingFieldErrors = it.bookingFieldErrors - "start_time" - "end_time",
+                bookingErrorBanner = null
+            )
+        }
+    }
+
+    fun requestCancelBooking(booking: Booking) {
+        if (_detailState.value.isOfflineSnapshot || _detailState.value.cancellingBookingId != null) return
+        _detailState.update { it.copy(bookingToCancel = booking) }
+    }
+
+    fun dismissCancelBookingDialog() {
+        _detailState.update { it.copy(bookingToCancel = null) }
+    }
+
+    fun confirmCancelBooking() {
+        val state = _detailState.value
+        val room = state.room ?: return
+        val booking = state.bookingToCancel ?: return
+        if (state.isOfflineSnapshot || state.cancellingBookingId != null) return
+
+        viewModelScope.launch {
+            _detailState.update {
+                it.copy(
+                    bookingToCancel = null,
+                    cancellingBookingId = booking.id,
+                    bookingSuccessNotice = null,
+                    errorMessage = null
+                )
+            }
+            when (val result = repository.deleteBooking(roomId = room.id, bookingId = booking.id)) {
+                is AppResult.Success -> {
+                    _detailState.update {
+                        it.copy(
+                            room = result.data,
+                            cancellingBookingId = null,
+                            bookingSuccessNotice = "Бронирование отменено",
+                            syncedAtFormatted = formatTimestamp(System.currentTimeMillis())
+                        )
+                    }
+                    refreshCatalog()
+                }
+                is AppResult.Error -> {
+                    _detailState.update {
+                        it.copy(
+                            cancellingBookingId = null,
+                            bookingErrorBanner = result.failure.userMessage
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -778,6 +853,7 @@ class CampusViewModel(
         detailJob?.cancel()
         savedStateHandle[KEY_SEARCH] = ""
         savedStateHandle[KEY_BUILDING] = null
+        savedStateHandle[KEY_MIN_CAPACITY] = 0
         clearFormDraft()
         setRoute(ScreenRoute.Catalog)
         _catalogState.value = CatalogUiState()
@@ -791,6 +867,7 @@ class CampusViewModel(
         private const val KEY_ROUTE_ROOM_ID = "route_room_id"
         private const val KEY_SEARCH = "catalog_search"
         private const val KEY_BUILDING = "catalog_building"
+        private const val KEY_MIN_CAPACITY = "catalog_min_capacity"
         private const val KEY_FORM_EDIT_ID = "form_edit_id"
         private const val KEY_FORM_NAME = "form_name"
         private const val KEY_FORM_BUILDING = "form_building"

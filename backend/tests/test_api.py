@@ -243,5 +243,49 @@ def test_migration_v1_to_v2_preserves_existing_rows_and_idempotent_seed(tmp_path
     first_seed = seed_database(database_url=db_url)
     second_seed = seed_database(database_url=db_url)
     assert first_seed["users_created"] == 2
-    assert first_seed["rooms_created"] == 7
+    assert first_seed["rooms_created"] == 18
+    assert first_seed["bookings_created"] == 16
     assert second_seed == {"users_created": 0, "rooms_created": 0, "bookings_created": 0}
+
+
+def test_min_capacity_filter_before_pagination_and_cancel_booking(api_client):
+    client, _ = api_client
+    token_a = _login(client, "dispatcher_a", "Campus2026A!")
+    token_b = _login(client, "dispatcher_b", "Campus2026B!")
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # 1. Пагинация на 12 аудиториях dispatcher_a (limit=10 -> has_more=True)
+    page1 = client.get("/rooms", params={"limit": 10, "offset": 0}, headers=headers_a).json()
+    assert page1["total"] == 12
+    assert len(page1["items"]) == 10
+    assert page1["has_more"] is True
+
+    # 2. Фильтр min_capacity применяется ДО пагинации
+    large = client.get("/rooms", params={"min_capacity": 80, "limit": 10, "offset": 0}, headers=headers_a).json()
+    assert large["total"] >= 3
+    assert all(r["capacity"] >= 80 for r in large["items"])
+
+    # 3. Создание и отмена отдельного бронирования + защита чужого аккаунта (404)
+    target_room_id = large["items"][0]["id"]
+    created = client.post(
+        f"/rooms/{target_room_id}/bookings",
+        json={
+            "title": "Временная репетиция",
+            "booked_by": "ст. преп. Новиков",
+            "start_time": "2026-12-28T10:10",
+            "end_time": "2026-12-28T11:40",
+            "attendees_count": 30,
+        },
+        headers=headers_a,
+    )
+    assert created.status_code == 201
+    booking_id = created.json()["booking"]["id"]
+
+    # Чужой аккаунт не может отменить бронь -> 404
+    assert client.delete(f"/rooms/{target_room_id}/bookings/{booking_id}", headers=headers_b).status_code == 404
+
+    # Владелец успешно отменяет бронь -> 200 с обновлённой карточкой без этой брони
+    cancelled = client.delete(f"/rooms/{target_room_id}/bookings/{booking_id}", headers=headers_a)
+    assert cancelled.status_code == 200
+    assert all(b["id"] != booking_id for b in cancelled.json()["bookings"])

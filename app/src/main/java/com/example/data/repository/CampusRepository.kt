@@ -45,6 +45,7 @@ interface CampusRepository {
     suspend fun loadRooms(
         search: String,
         building: String?,
+        minCapacity: Int? = null,
         limit: Int = 10,
         offset: Int = 0
     ): AppResult<RoomPage>
@@ -54,6 +55,7 @@ interface CampusRepository {
     suspend fun updateRoom(roomId: Int, payload: RoomFormPayload): AppResult<RoomDetail>
     suspend fun deleteRoom(roomId: Int): AppResult<Unit>
     suspend fun createBooking(roomId: Int, payload: BookingFormPayload): AppResult<RoomDetail>
+    suspend fun deleteBooking(roomId: Int, bookingId: Int): AppResult<RoomDetail>
 }
 
 class DefaultCampusRepository(
@@ -166,6 +168,7 @@ class DefaultCampusRepository(
     override suspend fun loadRooms(
         search: String,
         building: String?,
+        minCapacity: Int?,
         limit: Int,
         offset: Int
     ): AppResult<RoomPage> {
@@ -174,6 +177,7 @@ class DefaultCampusRepository(
             val response = api.listRooms(
                 search = search.trim().ifBlank { null },
                 building = building?.trim()?.ifBlank { null },
+                minCapacity = minCapacity,
                 limit = limit,
                 offset = offset
             )
@@ -328,6 +332,25 @@ class DefaultCampusRepository(
                     ?: return AppResult.Error(ApiFailure.Unexpected(response.code(), "Пустой ответ бронирования."))
                 saveSnapshot(activeUser.id, body.room, clock())
                 AppResult.Success(body.room.toDomain())
+            } else {
+                handleErrorResponse(response)
+            }
+        } catch (t: Throwable) {
+            AppResult.Error(ApiErrorParser.fromThrowable(t))
+        }
+    }
+
+    override suspend fun deleteBooking(roomId: Int, bookingId: Int): AppResult<RoomDetail> {
+        val activeUser = confirmedUser ?: return AppResult.Error(ApiFailure.Unauthorized())
+        val gen = sessionGeneration.get()
+        return try {
+            val response = api.deleteBooking(roomId = roomId, bookingId = bookingId)
+            if (gen != sessionGeneration.get()) return AppResult.Error(ApiFailure.Unauthorized())
+            if (response.isSuccessful) {
+                val dto = response.body()
+                    ?: return AppResult.Error(ApiFailure.Unexpected(response.code(), "Пустой ответ отмены брони."))
+                saveSnapshot(activeUser.id, dto, clock())
+                AppResult.Success(dto.toDomain())
             } else {
                 handleErrorResponse(response)
             }

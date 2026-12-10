@@ -36,6 +36,7 @@ interface CampusApiService {
     suspend fun listRooms(
         @Query("search") search: String? = null,
         @Query("building") building: String? = null,
+        @Query("min_capacity") minCapacity: Int? = null,
         @Query("limit") limit: Int = 10,
         @Query("offset") offset: Int = 0
     ): Response<RoomListResponseDto>
@@ -60,4 +61,10 @@ interface CampusApiService {
         @Path("id") roomId: Int,
         @Body body: BookingCreateDto
     ): Response<BookingCreateResponseDto>
+
+    @DELETE("rooms/{id}/bookings/{bookingId}")
+    suspend fun deleteBooking(
+        @Path("id") roomId: Int,
+        @Path("bookingId") bookingId: Int
+    ): Response<RoomDetailDto>
 }

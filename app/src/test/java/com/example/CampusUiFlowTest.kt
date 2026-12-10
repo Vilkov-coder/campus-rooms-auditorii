@@ -39,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w411dp-h1400dp-xxhdpi")
+@Config(sdk = [36], qualifiers = "w411dp-h2200dp-xxhdpi")
 class CampusUiFlowTest {
 
     @get:Rule
@@ -103,11 +103,9 @@ class CampusUiFlowTest {
         composeTestRule.onNodeWithTag("booking_error_banner").assertIsDisplayed()
         composeTestRule.onNodeWithTag("booking_title_input").assertTextContains("Защита курсача")
 
-        // 5. Исправляем интервал на свободный 14:00-15:30 и отправляем повторно
-        composeTestRule.onNodeWithTag("booking_start_input").performTextClearance()
-        composeTestRule.onNodeWithTag("booking_start_input").performTextInput("14:00")
-        composeTestRule.onNodeWithTag("booking_end_input").performTextClearance()
-        composeTestRule.onNodeWithTag("booking_end_input").performTextInput("15:30")
+        // 5. Выбираем свободный тайм-слот (4 пара: 13:50–15:20) одним нажатием и отправляем повторно
+        composeTestRule.onNodeWithTag("timeslot_pair_4").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("booking_submit_button").performClick()
         composeTestRule.waitUntil(timeoutMillis = 5_000) {
             composeTestRule.onAllNodesWithText("Слот успешно забронирован").fetchSemanticsNodes().isNotEmpty()
@@ -171,6 +169,7 @@ private class FakeUiCampusRepository : CampusRepository {
     override suspend fun loadRooms(
         search: String,
         building: String?,
+        minCapacity: Int?,
         limit: Int,
         offset: Int
     ): AppResult<RoomPage> {
@@ -219,6 +218,11 @@ private class FakeUiCampusRepository : CampusRepository {
             createdAt = "2026-12-08T12:00:00Z"
         )
         roomDetail = roomDetail.copy(bookings = roomDetail.bookings + created)
+        return AppResult.Success(roomDetail)
+    }
+
+    override suspend fun deleteBooking(roomId: Int, bookingId: Int): AppResult<RoomDetail> {
+        roomDetail = roomDetail.copy(bookings = roomDetail.bookings.filterNot { it.id == bookingId })
         return AppResult.Success(roomDetail)
     }
 }
